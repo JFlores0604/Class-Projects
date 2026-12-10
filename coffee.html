@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Rush</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout idea: arcade control room. Shop floor on the left with controls under it, results board on the right. */
+  --ink:#2a1a14; --paper:#fff8ee; --sun:#ffcd2e; --red:#ff3b4e; --blue:#2c6bff; --mint:#2fcf79; --cocoa:#8a5a3c;
+  --display:'Titan One','Arial Black',Impact,sans-serif;
+  --body:'Fredoka',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:repeating-linear-gradient(-45deg,#b9774a 0 30px,#ad6c41 30px 60px);color:var(--ink);font-family:var(--body);font-size:16px}
+button,input{font-family:inherit;color:inherit}
+[hidden]{display:none!important}
+.app{max-width:1280px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(28px,4.4vw,46px);line-height:1;color:var(--sun);transform:skewX(-8deg);letter-spacing:.02em;
+  text-shadow:0 3px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 var(--ink),-3px 3px 0 var(--ink),3px -3px 0 var(--ink),-3px -3px 0 var(--ink),0 8px 0 rgba(0,0,0,.25)}
+.tag{font-weight:600;color:#fff;font-size:15px;background:rgba(42,26,20,.6);padding:6px 14px;border-radius:999px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+.left{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--paper);border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);padding:14px 16px;min-width:0}
+.card h2{margin:0 0 8px;font-family:var(--display);font-weight:400;font-size:22px;transform:skewX(-6deg);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-family:var(--body);font-weight:600;font-size:14px;opacity:.65}
+.screen{position:relative;border:4px solid var(--ink);border-radius:22px;background:#f6e7d0;overflow:hidden;box-shadow:0 8px 0 var(--ink)}
+canvas{display:block;width:100%}
+#floor{aspect-ratio:1000/560}
+.chip{position:absolute;font-family:var(--display);color:#fff;background:rgba(42,26,20,.86);padding:6px 14px;border-radius:14px;font-size:clamp(14px,2vw,22px);transform:skewX(-8deg);letter-spacing:.02em;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip small{font-family:var(--body);font-weight:600;font-size:.62em;opacity:.8;margin-right:6px;letter-spacing:.04em}
+#chipTime{top:12px;left:12px}
+#chipShop{bottom:12px;right:12px}
+#chipCfg{bottom:12px;left:12px;font-size:clamp(12px,1.5vw,16px)}
+.btn{font-family:var(--display);font-size:18px;padding:8px 20px;border:3px solid var(--ink);border-radius:16px;background:var(--sun);box-shadow:0 5px 0 var(--ink);cursor:pointer;transform:skewX(-6deg);transition:transform .08s,box-shadow .08s}
+.btn:hover{background:#ffd95a}
+.btn:active{transform:skewX(-6deg) translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.alt{background:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px var(--ink)}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.sl label{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.sl output{font-family:var(--display);font-size:20px;letter-spacing:0;text-transform:none}
+input[type=range]{width:100%;accent-color:#c0392b;height:26px;margin:2px 0 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.group{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:5px 10px;box-shadow:0 4px 0 var(--ink)}
+.group>span{font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font-family:var(--display);font-size:15px;min-width:38px;padding:3px 10px;border:3px solid var(--ink);border-radius:10px;background:#fff;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#c0392b;color:#fff}
+.board{display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:8px 10px;min-width:0}
+.tile h3{margin:0;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.7}
+.tile b{display:block;font-family:var(--display);font-weight:400;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{display:block;font-size:12px;font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
+.tile.good{background:#d9f7e5}.tile.warn{background:#fff0b0}.tile.bad{background:#ffdcd9}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}
+.cmp th,.cmp td{padding:4px 6px;text-align:right;border-bottom:1px dashed rgba(42,26,20,.25);font-variant-numeric:tabular-nums}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.cmp .on{background:#ffe3d0;font-weight:700}
+.note{margin:0;font-size:14px;font-weight:500;line-height:1.35;padding:8px 10px;border-radius:12px;background:#ffe9d6;border:3px solid var(--ink)}
+.note.bad{background:#ffdcd9}
+.note.good{background:#d9f7e5}
+.how ul{margin:0;padding-left:20px;display:grid;gap:5px;font-size:14px;font-weight:500;line-height:1.35}
+@media (max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){#chipCfg{display:none}.app{padding:10px}.ctl{grid-template-columns:minmax(0,1fr)}.tile b{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 class="logo">COFFEE RUSH</h1>
+    <span class="tag">Order at the register, wait for your drink. Find the slow spot.</span>
+  </header>
+
+  <div class="stage">
+    <div class="left">
+      <div class="screen">
+        <canvas id="floor" aria-label="Animated coffee shop. Customers line up to order at the register, then line up again for their drink at the barista bar."></canvas>
+        <div class="chip" id="chipTime"></div>
+        <div class="chip" id="chipShop"></div>
+        <div class="chip" id="chipCfg"></div>
+      </div>
+
+      <section class="card" aria-label="Controls">
+        <div class="ctl">
+          <div class="sl"><label for="inLam">Customers per minute <output id="outLam"></output></label><input type="range" id="inLam" min="0.2" max="3" step="0.1" value="1.2"></div>
+          <div class="sl"><label for="inH1">Time to order <output id="outH1"></output></label><input type="range" id="inH1" min="0.2" max="2" step="0.1" value="0.6"></div>
+          <div class="sl"><label for="inH2">Time to make a drink <output id="outH2"></output></label><input type="range" id="inH2" min="0.5" max="5" step="0.5" value="2"></div>
+          <div class="sl"><label for="inC1">Cashiers <output id="outC1"></output></label><input type="range" id="inC1" min="1" max="4" step="1" value="1"></div>
+          <div class="sl"><label for="inC2">Baristas <output id="outC2"></output></label><input type="range" id="inC2" min="1" max="6" step="1" value="3"></div>
+          <div class="sl"><label for="inM">Mobile orders <output id="outM"></output></label><input type="range" id="inM" min="0" max="80" step="10" value="0"></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnRun">Pause</button>
+          <button class="btn alt" id="btnReset">Reset</button>
+          <button class="btn alt" id="btnBatch" title="Skips the animation and simulates 1,000 more customers">Run 1,000 customers</button>
+        </div>
+        <div class="row">
+          <div class="group"><span>Speed</span>
+            <div class="seg" id="segSpeed">
+              <button type="button" data-v="1" aria-pressed="false">Slow</button>
+              <button type="button" data-v="5" aria-pressed="true">Normal</button>
+              <button type="button" data-v="20" aria-pressed="false">Fast</button>
+              <button type="button" data-v="80" aria-pressed="false">Turbo</button>
+            </div>
+          </div>
+          <div class="group"><span>Try</span>
+            <div class="seg" id="segPreset">
+              <button type="button" data-p="normal" aria-pressed="false">Normal day</button>
+              <button type="button" data-p="rush" aria-pressed="false">Morning rush</button>
+              <button type="button" data-p="mobile" aria-pressed="false">Mobile ordering</button>
+              <button type="button" data-p="under" aria-pressed="false">Understaffed</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Average time in shop chart">
+        <h2>Average time in the shop <small id="chartNote"></small></h2>
+        <canvas id="chart" style="aspect-ratio:1000/190" aria-label="Line chart of the running average time in the shop compared with the theory value"></canvas>
+      </section>
+    </div>
+
+    <aside class="board">
+      <section class="card" aria-label="Results">
+        <h2>Results <small id="modeTxt"></small></h2>
+        <div class="tiles" id="tiles"></div>
+      </section>
+      <section class="card" aria-label="Theory comparison">
+        <h2>Theory check</h2>
+        <table class="cmp" id="cmp"></table>
+        <p class="note" id="note" style="margin-top:10px"></p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card how" aria-label="How it works">
+    <h2>How it works</h2>
+    <ul>
+      <li>Every customer goes through up to two queues in a row. First they wait to order at a register, then they wait for a barista to make the drink. Round dots are walk-in customers. Square dots are mobile orders, which skip the register line.</li>
+      <li>Customers arrive at random and each order or drink takes a random time, with the averages you choose. Each station is an M/M/c queue: one line, c workers, and the next free worker takes the customer at the front.</li>
+      <li>Because arrivals are random, each station can be checked on its own with the Erlang C formula. The "theory" numbers on the right come from those formulas. Press "Run 1,000 customers" a few times and the simulation should agree with them.</li>
+      <li>A station's busy level is arrivals per minute times time per customer, divided by workers. Whichever station has the higher busy level is the bottleneck. Adding workers there helps far more than adding them anywhere else. At 100% or more the line there grows forever.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const W = 1000, H = 560, SLT = 1 / 3;          // 20 second threshold, in minutes
+
+/* ---------------- settings ---------------- */
+const P = { lam: 1.2, h1: 0.6, h2: 2, c1: 1, c2: 3, m: 0 };
+let speed = 5, running = true;
+
+/* ---------------- theory ---------------- */
+function erl(lam, h, c) {
+  if (lam <= 0) return { rho: 0, stable: true, pw: 0, wq: 0, lq: 0 };
+  const mu = 1 / h, a = lam * h, rho = a / c;
+  if (rho >= 1) return { rho, stable: false };
+  let B = 1; for (let k = 1; k <= c; k++) B = a * B / (k + a * B);
+  const C = B / (1 - rho * (1 - B)), wq = C / (c * mu - lam);
+  return { rho, stable: true, pw: C, wq, lq: lam * wq };
+}
+function theory() {
+  const m = P.m / 100, r = erl(P.lam * (1 - m), P.h1, P.c1), d = erl(P.lam, P.h2, P.c2), out = { r, d, stable: r.stable && d.stable };
+  if (out.stable) out.total = (1 - m) * (r.wq + P.h1) + d.wq + P.h2;
+  return out;
+}
+
+/* ---------------- simulation ---------------- */
+let S = null;
+const expo = mean => -Math.log(1 - Math.random()) * mean;
+const mkStation = n => ({ ag: Array.from({ length: n }, () => ({ cust: null, end: Infinity, start: 0 })), q: [], busy: 0, areaQ: 0, areaBusy: 0, n: 0, sumWait: 0, maxWait: 0 });
+function newSim() {
+  S = { t: 0, nextArr: expo(1 / P.lam), nextId: 1, st: [mkStation(P.c1), mkStation(P.c2)], leaving: [], inShop: 0, done: 0, sumTotal: 0, maxTotal: 0, hist: [], stride: 5 };
+}
+const mean = s => s === 0 ? P.h1 : P.h2;
+function integrate(T) { const dt = T - S.t; S.st.forEach(s => { s.areaQ += s.q.length * dt; s.areaBusy += s.busy * dt; }); S.t = T; }
+function startService(s, i, cust) {
+  const st = S.st[s], ag = st.ag[i], w = S.t - cust.enq;
+  st.n++; st.sumWait += w; if (w > st.maxWait) st.maxWait = w;
+  cust.state = 's' + s; cust.agent = i; cust.stage = s; ag.cust = cust; ag.start = S.t; ag.end = S.t + expo(mean(s)); st.busy++;
+}
+function enter(s, cust) {
+  const st = S.st[s]; cust.enq = S.t; cust.stage = s;
+  const free = st.ag.findIndex(a => !a.cust);
+  if (free >= 0) startService(s, free, cust); else { cust.state = 'q' + s; st.q.push(cust); }
+}
+function arrive() {
+  const mobile = Math.random() < P.m / 100;
+  const cust = { id: S.nextId++, arr: S.t, mobile, x: -20, y: mobile ? 40 : H / 2, state: 'new', agent: 0, enq: S.t, stage: 0 };
+  S.inShop++; enter(mobile ? 1 : 0, cust); S.nextArr = S.t + expo(1 / P.lam);
+}
+function finish(s, i) {
+  const st = S.st[s], ag = st.ag[i], who = ag.cust;
+  ag.cust = null; ag.end = Infinity; st.busy--;
+  if (st.q.length) startService(s, i, st.q.shift());
+  if (s === 0) enter(1, who);
+  else {
+    who.state = 'done'; who.agent = i; S.leaving.push(who); if (S.leaving.length > 80) S.leaving.shift();
+    const tt = S.t - who.arr; S.inShop--; S.done++; S.sumTotal += tt; if (tt > S.maxTotal) S.maxTotal = tt;
+    if (S.done % S.stride === 0) {
+      S.hist.push([S.done, S.sumTotal / S.done * 60]);
+      if (S.hist.length > 1200) { S.hist = S.hist.filter((_, k) => k % 2 === 0); S.stride *= 2; }
+    }
+  }
+}
+function nextEvent() {
+  let t = S.nextArr, s = -1, idx = -1;
+  for (let k = 0; k < 2; k++) { const a = S.st[k].ag; for (let i = 0; i < a.length; i++) if (a[i].end < t) { t = a[i].end; s = k; idx = i; } }
+  return { t, s, idx };
+}
+function step(e) { integrate(e.t); if (e.s < 0) arrive(); else finish(e.s, e.idx); }
+function advance(T) { for (;;) { const e = nextEvent(); if (e.t > T) break; step(e); } integrate(T); }
+function runCustomers(n) {
+  const goal = S.done + n; let guard = 0;
+  while (S.done < goal && guard++ < 4e6) step(nextEvent());
+  snap();
+}
+
+/* ---------------- drawing ---------------- */
+const cv = $('floor'), ctx = cv.getContext('2d');
+const ch = $('chart'), cctx = ch.getContext('2d');
+let dpr = 1;
+function sizeCanvas(c) { const w = c.clientWidth || 600; dpr = Math.min(window.devicePixelRatio || 1, 2); c.width = Math.round(w * dpr); c.height = Math.round(w * (c === cv ? H / W : 190 / 1000) * dpr); }
+const slotOf = n => Math.min(72, (H - 90) / n);
+const deskY = (s, i) => { const n = s ? P.c2 : P.c1, sl = slotOf(n); return 20 + (H - sl * n) / 2 + sl * (i + 0.5); };
+const D = [{ x: 296, w: 96, seat: 322, qx: 280, per: 8 }, { x: 676, w: 116, seat: 702, qx: 640, per: 7 }];
+function assignTargets() {
+  S.st.forEach((st, s) => {
+    st.q.forEach((c, k) => { c.tx = D[s].qx - (k % D[s].per) * 34; c.ty = 140 + Math.min(11, Math.floor(k / D[s].per)) * 34; });
+    st.ag.forEach((ag, i) => { if (ag.cust) { ag.cust.tx = D[s].seat; ag.cust.ty = deskY(s, i); } });
+  });
+  S.leaving.forEach(c => { c.tx = W + 80; c.ty = deskY(1, c.agent); });
+}
+function snap() {
+  assignTargets();
+  const all = [].concat(S.st[0].q, S.st[1].q, S.st.flatMap(s => s.ag.filter(a => a.cust).map(a => a.cust)));
+  all.forEach(c => { c.x = c.tx; c.y = c.ty; }); S.leaving.length = 0;
+}
+function waitColor(c) { const w = (S.t - c.enq) * 60, t = clamp(w / 180, 0, 1); return `hsl(${120 - 120 * t},75%,48%)`; }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawFloor(rdt) {
+  const k = cv.width / W; ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.fillStyle = '#f6e7d0'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(138,90,60,.10)';
+  for (let x = 0; x < W; x += 50) for (let y = 0; y < H; y += 50) if (((x + y) / 50) % 2 === 0) ctx.fillRect(x, y, 50, 50);
+  ctx.textBaseline = 'middle'; ctx.font = '700 13px Fredoka, system-ui, sans-serif'; ctx.fillStyle = 'rgba(42,26,20,.55)'; ctx.textAlign = 'left';
+  ctx.fillText('ORDER LINE', 16, 118); ctx.fillText('DRINK LINE', 400, 118);
+  ctx.textAlign = 'center'; ctx.fillText('REGISTER', D[0].x + D[0].w / 2, 78); ctx.fillText('BARISTA BAR', D[1].x + D[1].w / 2, 78); ctx.fillText('PICKUP', 905, 78);
+  ctx.fillStyle = 'rgba(138,90,60,.25)'; rrect(ctx, 858, 100, 90, H - 200, 12); ctx.fill();
+  assignTargets();
+  // stations
+  [0, 1].forEach(s => {
+    const n = s ? P.c2 : P.c1, sl = slotOf(n), dh = Math.max(16, sl - 8);
+    S.st[s].ag.forEach((ag, i) => {
+      const y = deskY(s, i);
+      ctx.fillStyle = ag.cust ? '#ffe2b0' : '#d9f7e5'; ctx.strokeStyle = '#2a1a14'; ctx.lineWidth = 2.5;
+      rrect(ctx, D[s].x, y - dh / 2, D[s].w, dh, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2a1a14'; ctx.textAlign = 'right'; ctx.font = `700 ${Math.min(15, dh * 0.5)}px Fredoka, system-ui, sans-serif`;
+      ctx.fillText((s ? 'B' : 'C') + (i + 1), D[s].x + D[s].w - 12, y + 0.5);
+      if (ag.cust) {
+        const f = clamp((S.t - ag.start) / (ag.end - ag.start), 0, 1);
+        ctx.strokeStyle = '#2c6bff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(D[s].seat, y, 15, -Math.PI / 2, -Math.PI / 2 + f * 6.2832); ctx.stroke();
+      }
+    });
+  });
+  // customers
+  const R = 9;
+  const draw = (c, col, alpha) => {
+    const e = 1 - Math.exp(-9 * rdt); c.x += (c.tx - c.x) * e; c.y += (c.ty - c.y) * e;
+    ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.strokeStyle = '#2a1a14'; ctx.lineWidth = 2;
+    if (c.mobile) { rrect(ctx, c.x - R, c.y - R, 2 * R, 2 * R, 4); ctx.fill(); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, 6.2832); ctx.fill(); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  };
+  let hidden = [0, 0];
+  S.st.forEach((st, s) => { st.q.forEach((c, i) => { if (i < 84) draw(c, waitColor(c), 1); else hidden[s]++; }); });
+  S.st.forEach(st => st.ag.forEach(ag => { if (ag.cust) draw(ag.cust, '#2c6bff', 1); }));
+  S.leaving = S.leaving.filter(c => c.x < W + 40);
+  S.leaving.forEach(c => draw(c, '#c9b8a8', clamp((W + 40 - c.x) / 120, 0, 1)));
+  ctx.fillStyle = '#2a1a14'; ctx.font = '700 14px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'left';
+  if (hidden[0]) ctx.fillText(`+ ${hidden[0]} more waiting`, 16, 540 - 60);
+  if (hidden[1]) ctx.fillText(`+ ${hidden[1]} more waiting`, 400, 540 - 60);
+}
+function drawChart() {
+  if (!S) return;
+  const k = ch.width / 1000; cctx.setTransform(k, 0, 0, k, 0, 0);
+  cctx.clearRect(0, 0, 1000, 190);
+  const T = theory(), th = T.stable ? T.total * 60 : null, hist = S.hist;
+  const maxN = Math.max(50, S.done), obs = hist.length ? Math.max(...hist.map(p => p[1])) : 0;
+  const ymax = Math.max(10, (th || 0) * 1.5, obs * 1.15), L = 54, R = 990, Tp = 10, B = 160;
+  cctx.font = '600 12px Fredoka, system-ui, sans-serif'; cctx.fillStyle = 'rgba(42,26,20,.7)'; cctx.strokeStyle = 'rgba(42,26,20,.15)'; cctx.lineWidth = 1; cctx.textAlign = 'right'; cctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) { const y = B - (B - Tp) * i / 4; cctx.beginPath(); cctx.moveTo(L, y); cctx.lineTo(R, y); cctx.stroke(); cctx.fillText(Math.round(ymax * i / 4) + ' s', L - 6, y); }
+  cctx.textAlign = 'center'; cctx.fillText('customers served', (L + R) / 2, 182); cctx.textAlign = 'left'; cctx.fillText('0', L, 172); cctx.textAlign = 'right'; cctx.fillText(String(maxN), R, 172);
+  const X = n => L + (R - L) * n / maxN, Y = v => B - (B - Tp) * clamp(v / ymax, 0, 1);
+  if (th !== null) { cctx.setLineDash([8, 6]); cctx.strokeStyle = '#ff3b4e'; cctx.lineWidth = 3; cctx.beginPath(); cctx.moveTo(L, Y(th)); cctx.lineTo(R, Y(th)); cctx.stroke(); cctx.setLineDash([]); }
+  if (hist.length > 1) { cctx.strokeStyle = '#2c6bff'; cctx.lineWidth = 3; cctx.lineJoin = 'round'; cctx.beginPath(); hist.forEach((p, i) => i ? cctx.lineTo(X(p[0]), Y(p[1])) : cctx.moveTo(X(p[0]), Y(p[1]))); cctx.stroke(); }
+  $('chartNote').textContent = th !== null ? 'blue = simulation, red dashes = theory' : 'blue = simulation (no steady state)';
+}
+
+/* ---------------- results ---------------- */
+const fsec = m => { const s = m * 60; return s < 600 ? s.toFixed(s < 10 ? 1 : 0) + ' s' : (s / 60).toFixed(1) + ' min'; };
+const pct = x => (x * 100).toFixed(0) + '%';
+function clockTxt(m) { const s = Math.floor(m * 60), h = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; }
+function needed(lam, h, c) { let n = c; while (!erl(lam, h, n).stable && n < 60) n++; return n; }
+function updateStats() {
+  const T = theory(), r = T.r, d = T.d, m = P.m / 100, [s0, s1] = S.st;
+  const tile = (title, big, sub, cls) => `<div class="tile ${cls || ''}"><h3>${title}</h3><b>${big}</b><span>${sub}</span></div>`;
+  const tot = S.done ? S.sumTotal / S.done : 0, w1 = s0.n ? s0.sumWait / s0.n : 0, w2 = s1.n ? s1.sumWait / s1.n : 0;
+  const u1 = S.t > 0 ? s0.areaBusy / (P.c1 * S.t) : 0, u2 = S.t > 0 ? s1.areaBusy / (P.c2 * S.t) : 0;
+  const cls = !S.done ? '' : tot * 60 < 150 ? 'good' : tot * 60 < 360 ? 'warn' : 'bad';
+  $('tiles').innerHTML =
+    tile('Avg time in shop', S.done ? fsec(tot) : '-', T.stable ? 'theory ' + fsec(T.total) : 'theory: grows forever', cls) +
+    tile('Wait to order', s0.n ? fsec(w1) : '-', r.stable ? 'theory ' + fsec(r.wq) : 'theory: grows forever') +
+    tile('Wait for drink', s1.n ? fsec(w2) : '-', d.stable ? 'theory ' + fsec(d.wq) : 'theory: grows forever') +
+    tile('Customers served', S.done, S.done ? 'longest visit ' + fsec(S.maxTotal) : 'none yet') +
+    tile('Cashiers busy', S.t > 0 ? pct(u1) : '-', 'theory ' + pct(Math.min(r.rho, 1))) +
+    tile('Baristas busy', S.t > 0 ? pct(u2) : '-', 'theory ' + pct(Math.min(d.rho, 1)));
+  $('modeTxt').textContent = `${P.m ? P.m + '% mobile · ' : ''}${P.c1} cashier${P.c1 > 1 ? 's' : ''}, ${P.c2} barista${P.c2 > 1 ? 's' : ''}`;
+  $('chipTime').innerHTML = `<small>TIME</small>${clockTxt(S.t)}`;
+  $('chipShop').innerHTML = `<small>IN SHOP</small>${S.inShop}`;
+  $('chipCfg').textContent = `${P.lam.toFixed(1)} customers/min · order ${fsec(P.h1)} · drink ${fsec(P.h2)}`;
+  // theory table
+  const bn = r.rho >= d.rho ? 0 : 1;
+  const cell = (s, v) => `<td class="${bn === s ? 'on' : ''}">${v}</td>`;
+  const row = (lab, f) => `<tr><td>${lab}</td>${cell(0, f(r))}${cell(1, f(d))}</tr>`;
+  $('cmp').innerHTML = '<tr><th></th><th>Register</th><th>Drinks</th></tr>' +
+    row('Busy level', x => pct(x.rho)) + row('Had to wait', x => x.stable ? pct(x.pw) : 'almost all') +
+    row('Avg wait', x => x.stable ? fsec(x.wq) : 'grows') + row('Avg in line', x => x.stable ? x.lq.toFixed(1) : 'grows');
+  // bottleneck advice
+  const name = bn ? 'baristas' : 'cashiers', sx = bn ? d : r, lam = bn ? P.lam : P.lam * (1 - m), h = bn ? P.h2 : P.h1, c = bn ? P.c2 : P.c1;
+  const note = $('note');
+  if (!T.stable) {
+    const need = needed(lam, h, c);
+    note.className = 'note bad';
+    note.textContent = `The ${name} can't keep up (busy level ${pct(sx.rho)}), so that line grows the longer the shop stays open. You need at least ${need} ${name} to keep up.`;
+  } else {
+    const more = erl(lam, h, c + 1);
+    note.className = 'note good';
+    note.textContent = `Bottleneck: the ${name} (${pct(sx.rho)} busy). One more would cut their line wait from ${fsec(sx.wq)} to ${fsec(more.wq)}. Adding to the other station helps much less.`;
+  }
+}
+
+/* ---------------- controls ---------------- */
+function readInputs() { P.lam = +$('inLam').value; P.h1 = +$('inH1').value; P.h2 = +$('inH2').value; P.c1 = +$('inC1').value; P.c2 = +$('inC2').value; P.m = +$('inM').value; }
+function showOutputs() { $('outLam').textContent = P.lam.toFixed(1); $('outH1').textContent = fsec(P.h1); $('outH2').textContent = P.h2 + ' min'; $('outC1').textContent = P.c1; $('outC2').textContent = P.c2; $('outM').textContent = P.m + '%'; }
+function markSeg(id, attr, v) { [...$(id).children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(v)))); }
+function restart() { readInputs(); showOutputs(); newSim(); snap(); updateStats(); drawChart(); }
+['inLam', 'inH1', 'inH2', 'inC1', 'inC2', 'inM'].forEach(id => $(id).addEventListener('input', () => { markSeg('segPreset', 'p', ''); restart(); }));
+$('segSpeed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.v; markSeg('segSpeed', 'v', speed); });
+$('segPreset').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = { normal: [1.2, 0.6, 2, 1, 3, 0], rush: [1.5, 0.6, 2, 1, 4, 0], mobile: [1.5, 0.6, 2, 1, 4, 50], under: [1.5, 0.6, 2, 1, 2, 0] }[b.dataset.p];
+  ['inLam', 'inH1', 'inH2', 'inC1', 'inC2', 'inM'].forEach((id, i) => { $(id).value = p[i]; });
+  markSeg('segPreset', 'p', b.dataset.p); restart();
+});
+$('btnRun').addEventListener('click', () => { running = !running; $('btnRun').textContent = running ? 'Pause' : 'Resume'; });
+$('btnReset').addEventListener('click', restart);
+$('btnBatch').addEventListener('click', () => { runCustomers(1000); updateStats(); drawChart(); });
+
+/* ---------------- main loop ---------------- */
+let last = performance.now(), uiT = 0;
+function frame(now) {
+  const rdt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (running) advance(S.t + rdt * speed);
+  drawFloor(rdt);
+  uiT += rdt;
+  if (uiT > 0.2) { uiT = 0; updateStats(); drawChart(); }
+  requestAnimationFrame(frame);
+}
+function fit() { sizeCanvas(cv); sizeCanvas(ch); drawChart(); }
+new ResizeObserver(fit).observe(cv);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+markSeg('segPreset', 'p', 'normal');
+fit(); restart(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

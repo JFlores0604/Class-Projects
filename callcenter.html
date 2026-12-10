@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Center Rush</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout idea: arcade control room. Phone floor on the left with controls under it, results board on the right. */
+  --ink:#1b1545; --paper:#fffaf0; --sun:#ffcd2e; --red:#ff3b4e; --blue:#2c6bff; --mint:#2fcf79; --teal:#12b8c8;
+  --display:'Titan One','Arial Black',Impact,sans-serif;
+  --body:'Fredoka',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:repeating-linear-gradient(-45deg,#17b3a8 0 30px,#13a79d 30px 60px);color:var(--ink);font-family:var(--body);font-size:16px}
+button,input{font-family:inherit;color:inherit}
+[hidden]{display:none!important}
+.app{max-width:1280px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(28px,4.4vw,46px);line-height:1;color:var(--sun);transform:skewX(-8deg);letter-spacing:.02em;
+  text-shadow:0 3px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 var(--ink),-3px 3px 0 var(--ink),3px -3px 0 var(--ink),-3px -3px 0 var(--ink),0 8px 0 rgba(0,0,0,.25)}
+.tag{font-weight:600;color:#fff;font-size:15px;background:rgba(27,21,69,.55);padding:6px 14px;border-radius:999px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+.left{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--paper);border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);padding:14px 16px;min-width:0}
+.card h2{margin:0 0 8px;font-family:var(--display);font-weight:400;font-size:22px;transform:skewX(-6deg);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-family:var(--body);font-weight:600;font-size:14px;opacity:.65}
+.screen{position:relative;border:4px solid var(--ink);border-radius:22px;background:#eaf2f8;overflow:hidden;box-shadow:0 8px 0 var(--ink)}
+canvas{display:block;width:100%}
+#floor{aspect-ratio:1000/560}
+.chip{position:absolute;font-family:var(--display);color:#fff;background:rgba(27,21,69,.84);padding:6px 14px;border-radius:14px;font-size:clamp(14px,2vw,22px);transform:skewX(-8deg);letter-spacing:.02em;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip small{font-family:var(--body);font-weight:600;font-size:.62em;opacity:.8;margin-right:6px;letter-spacing:.04em}
+#chipTime{top:12px;left:12px}
+#chipHold{top:62px;left:12px}
+#chipCfg{bottom:12px;left:12px;font-size:clamp(12px,1.5vw,16px)}
+.btn{font-family:var(--display);font-size:18px;padding:8px 20px;border:3px solid var(--ink);border-radius:16px;background:var(--sun);box-shadow:0 5px 0 var(--ink);cursor:pointer;transform:skewX(-6deg);transition:transform .08s,box-shadow .08s}
+.btn:hover{background:#ffd95a}
+.btn:active{transform:skewX(-6deg) translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.alt{background:#fff}
+.btn.sm{font-size:15px;padding:6px 14px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px var(--ink)}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.sl label{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.sl output{font-family:var(--display);font-size:20px;letter-spacing:0;text-transform:none}
+input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:2px 0 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.group{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:5px 10px;box-shadow:0 4px 0 var(--ink)}
+.group>span{font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font-family:var(--display);font-size:15px;min-width:38px;padding:3px 10px;border:3px solid var(--ink);border-radius:10px;background:#fff;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.board{display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:8px 10px;min-width:0}
+.tile h3{margin:0;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.7}
+.tile b{display:block;font-family:var(--display);font-weight:400;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{display:block;font-size:12px;font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
+.tile.good{background:#d9f7e5}.tile.warn{background:#fff0b0}.tile.bad{background:#ffdcd9}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}
+.cmp th,.cmp td{padding:4px 6px;text-align:right;border-bottom:1px dashed rgba(27,21,69,.25);font-variant-numeric:tabular-nums}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.cmp .on{background:#e1ebff;font-weight:700}
+.note{margin:0;font-size:14px;font-weight:500;line-height:1.35;padding:8px 10px;border-radius:12px;background:#e1ebff;border:3px solid var(--ink)}
+.note.bad{background:#ffdcd9}
+.how ul{margin:0;padding-left:20px;display:grid;gap:5px;font-size:14px;font-weight:500;line-height:1.35}
+@media (max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){.app{padding:10px}.ctl{grid-template-columns:minmax(0,1fr)}.tile b{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 class="logo">CALL CENTER RUSH</h1>
+    <span class="tag">Callers, agents and a waiting line. Watch the math come true.</span>
+  </header>
+
+  <div class="stage">
+    <div class="left">
+      <div class="screen">
+        <canvas id="floor" aria-label="Animated call center. Callers wait in line on the left and are answered by agents on the right."></canvas>
+        <div class="chip" id="chipTime"></div>
+        <div class="chip" id="chipHold"></div>
+        <div class="chip" id="chipCfg"></div>
+      </div>
+
+      <section class="card" aria-label="Controls">
+        <div class="ctl">
+          <div class="sl"><label for="inLam">Calls per minute <output id="outLam"></output></label><input type="range" id="inLam" min="0.5" max="6" step="0.1" value="2"></div>
+          <div class="sl"><label for="inH">Avg call length <output id="outH"></output></label><input type="range" id="inH" min="1" max="10" step="0.5" value="4"></div>
+          <div class="sl"><label for="inC">Agents <output id="outC"></output></label><input type="range" id="inC" min="1" max="20" step="1" value="10"></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnRun">Pause</button>
+          <button class="btn alt" id="btnReset">Reset</button>
+          <button class="btn alt" id="btnBatch" title="Skips the animation and simulates 1,000 more answered calls">Run 1,000 calls</button>
+          <div class="group"><span>Line</span>
+            <div class="seg" id="segMode">
+              <button type="button" data-v="shared" aria-pressed="true">One shared line</button>
+              <button type="button" data-v="separate" aria-pressed="false">Line per agent</button>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="group"><span>Speed</span>
+            <div class="seg" id="segSpeed">
+              <button type="button" data-v="1" aria-pressed="false">Slow</button>
+              <button type="button" data-v="5" aria-pressed="true">Normal</button>
+              <button type="button" data-v="20" aria-pressed="false">Fast</button>
+              <button type="button" data-v="80" aria-pressed="false">Turbo</button>
+            </div>
+          </div>
+          <div class="group"><span>Try</span>
+            <div class="seg" id="segPreset">
+              <button type="button" data-p="normal" aria-pressed="false">Normal day</button>
+              <button type="button" data-p="rush" aria-pressed="false">Rush hour</button>
+              <button type="button" data-p="over" aria-pressed="false">Overloaded</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Average wait chart">
+        <h2>Average wait so far <small id="chartNote"></small></h2>
+        <canvas id="chart" style="aspect-ratio:1000/190" aria-label="Line chart of the running average wait compared with the theory value"></canvas>
+      </section>
+    </div>
+
+    <aside class="board">
+      <section class="card" aria-label="Results">
+        <h2>Results <small id="modeTxt"></small></h2>
+        <div class="tiles" id="tiles"></div>
+      </section>
+      <section class="card" aria-label="Theory comparison">
+        <h2>Theory check</h2>
+        <table class="cmp" id="cmp"></table>
+        <p class="note" id="note" style="margin-top:10px"></p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card how" aria-label="How it works">
+    <h2>How it works</h2>
+    <ul>
+      <li>Calls arrive at random, about the number per minute you choose. Each call takes a random time to handle, with the average you choose. This is the classic M/M/c queue.</li>
+      <li>A call that finds a free agent is answered right away. Otherwise it waits on hold. With one shared line, the next free agent takes the caller at the front. With a line per agent, each caller picks a random agent's line and stays in it.</li>
+      <li>The results on the right come from the simulation. The "theory" numbers come from queuing formulas (Erlang C for the shared line, M/M/1 for each separate line). Press "Run 1,000 calls" a few times and the two should agree.</li>
+      <li>Busy level is calls per minute times call length, divided by agents. Below 100% the line stays under control. At 100% or more, the line grows forever.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const W = 1000, H = 560, AGX = 880, SL = 20 / 60;      // service level threshold: 20 seconds, in minutes
+
+/* ---------------- settings ---------------- */
+const P = { lam: 2, h: 4, c: 10, mode: 'shared' };
+let speed = 5, running = true;
+
+/* ---------------- theory ---------------- */
+function theory() {
+  const mu = 1 / P.h, a = P.lam * P.h, c = P.c, rho = a / c;
+  const out = { a, rho, stable: rho < 1 };
+  if (!out.stable) return out;
+  let B = 1; for (let k = 1; k <= c; k++) B = a * B / (k + a * B);          // Erlang B
+  const C = B / (1 - rho * (1 - B));                                        // Erlang C
+  const wq1 = C / (c * mu - P.lam), wq2 = rho / (mu * (1 - rho));
+  out.shared = { pw: C, wq: wq1, lq: P.lam * wq1, sl: 1 - C * Math.exp(-(c * mu - P.lam) * SL) };
+  out.separate = { pw: rho, wq: wq2, lq: P.lam * wq2, sl: 1 - rho * Math.exp(-(mu - P.lam / c) * SL) };
+  return out;
+}
+
+/* ---------------- simulation ---------------- */
+let S = null;
+const expo = mean => -Math.log(1 - Math.random()) * mean;
+function newSim() {
+  S = {
+    t: 0, nextArr: expo(1 / P.lam), nextId: 1,
+    agents: Array.from({ length: P.c }, () => ({ caller: null, end: Infinity, start: 0 })),
+    q: [], lines: Array.from({ length: P.c }, () => []), leaving: [],
+    ql: 0, busy: 0, answered: 0, arrived: 0, sumWait: 0, maxWait: 0, waited: 0, within: 0, areaQ: 0, areaBusy: 0,
+    hist: [], stride: 5
+  };
+}
+function integrate(T) { const dt = T - S.t; S.areaQ += S.ql * dt; S.areaBusy += S.busy * dt; S.t = T; }
+function startService(i, caller) {
+  const ag = S.agents[i];
+  caller.wait = S.t - caller.arr; caller.agent = i; caller.state = 'svc';
+  ag.caller = caller; ag.start = S.t; ag.end = S.t + expo(P.h); S.busy++;
+  S.answered++; S.sumWait += caller.wait; if (caller.wait > S.maxWait) S.maxWait = caller.wait;
+  if (caller.wait > 1e-9) S.waited++; if (caller.wait <= SL) S.within++;
+  if (S.answered % S.stride === 0) {
+    S.hist.push([S.answered, S.sumWait / S.answered * 60]);
+    if (S.hist.length > 1200) { S.hist = S.hist.filter((_, k) => k % 2 === 0); S.stride *= 2; }
+  }
+}
+function arrive() {
+  const caller = { id: S.nextId++, arr: S.t, x: -20, y: H / 2, state: 'wait', line: -1, qi: 0 };
+  S.arrived++;
+  if (P.mode === 'shared') {
+    const free = S.agents.findIndex(a => !a.caller);
+    if (free >= 0) startService(free, caller); else { S.q.push(caller); S.ql++; }
+  } else {
+    const a = Math.floor(Math.random() * P.c); caller.line = a;
+    if (!S.agents[a].caller) startService(a, caller); else { S.lines[a].push(caller); S.ql++; }
+  }
+  S.nextArr = S.t + expo(1 / P.lam);
+}
+function finish(i) {
+  const ag = S.agents[i], who = ag.caller;
+  who.state = 'done'; S.leaving.push(who); if (S.leaving.length > 80) S.leaving.shift();
+  ag.caller = null; ag.end = Infinity; S.busy--;
+  const list = P.mode === 'shared' ? S.q : S.lines[i];
+  if (list.length) { const n = list.shift(); S.ql--; startService(i, n); }
+}
+function nextEvent() {
+  let t = S.nextArr, idx = -1;
+  for (let i = 0; i < S.agents.length; i++) if (S.agents[i].end < t) { t = S.agents[i].end; idx = i; }
+  return { t, idx };
+}
+function advance(T) {
+  for (;;) { const e = nextEvent(); if (e.t > T) break; integrate(e.t); if (e.idx < 0) arrive(); else finish(e.idx); }
+  integrate(T);
+}
+function runCalls(n) {
+  const goal = S.answered + n; let guard = 0;
+  while (S.answered < goal && guard++ < 3e6) { const e = nextEvent(); integrate(e.t); if (e.idx < 0) arrive(); else finish(e.idx); }
+  snap();
+}
+
+/* ---------------- drawing ---------------- */
+const cv = $('floor'), ctx = cv.getContext('2d');
+const ch = $('chart'), cctx = ch.getContext('2d');
+let dpr = 1, slot = 40;
+function sizeCanvas(c) { const w = c.clientWidth || 600; dpr = Math.min(window.devicePixelRatio || 1, 2); c.width = Math.round(w * dpr); c.height = Math.round(w * (c === cv ? H / W : 190 / 1000) * dpr); }
+const agentY = i => 14 + slot * (i + 0.5);
+const lineSp = n => n > 24 ? 520 / n : 22;
+function cap() { return P.mode === 'shared' ? 300 : 40; }
+function assignTargets() {
+  slot = Math.min(56, (H - 28) / P.c);
+  const lists = P.mode === 'shared' ? [S.q] : S.lines;
+  lists.forEach((lst, li) => {
+    const sp = lineSp(lst.length);
+    for (let k = 0; k < lst.length; k++) {
+      const c = lst[k]; c.qi = k;
+      if (P.mode === 'shared') { c.tx = 790 - (k % 15) * 38; c.ty = 70 + Math.floor(k / 15) * 34; }
+      else { c.tx = AGX - 80 - k * sp; c.ty = agentY(li); }
+    }
+  });
+  S.agents.forEach((ag, i) => { if (ag.caller) { ag.caller.tx = AGX - 22; ag.caller.ty = agentY(i); } });
+  S.leaving.forEach(c => { c.tx = W + 80; c.ty = agentY(c.agent); });
+}
+function snap() {
+  assignTargets();
+  const all = [].concat(S.q, ...S.lines, S.agents.filter(a => a.caller).map(a => a.caller));
+  all.forEach(c => { c.x = c.tx; c.y = c.ty; }); S.leaving.length = 0;
+}
+function waitColor(c) { const w = (S.t - c.arr) * 60, t = clamp(w / 180, 0, 1); return `hsl(${120 - 120 * t},75%,48%)`; }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawFloor(rdt) {
+  const k = cv.width / W; ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.fillStyle = '#eaf2f8'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(27,21,69,.07)'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.textBaseline = 'middle';
+  assignTargets();
+  // desks
+  const dh = Math.max(14, slot - 6), r = Math.min(9, slot * 0.32);
+  S.agents.forEach((ag, i) => {
+    const y = agentY(i);
+    ctx.fillStyle = ag.caller ? '#ffe9b0' : '#d9f7e5'; ctx.strokeStyle = '#1b1545'; ctx.lineWidth = 2.5;
+    rrect(ctx, AGX - 50, y - dh / 2, 130, dh, 8); ctx.fill(); ctx.stroke();
+    if (slot >= 20) { ctx.fillStyle = '#1b1545'; ctx.font = `700 ${Math.min(14, dh * 0.6)}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'right'; ctx.fillText('A' + (i + 1), AGX + 72, y + 0.5); }
+    if (ag.caller) {
+      const f = clamp((S.t - ag.start) / (ag.end - ag.start), 0, 1);
+      ctx.strokeStyle = '#2c6bff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(AGX - 22, y, r + 4, -Math.PI / 2, -Math.PI / 2 + f * 6.2832); ctx.stroke();
+    }
+  });
+  // callers
+  const draw = (c, col, alpha) => {
+    const e = 1 - Math.exp(-9 * rdt); c.x += (c.tx - c.x) * e; c.y += (c.ty - c.y) * e;
+    ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.strokeStyle = '#1b1545'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+  };
+  const lists = P.mode === 'shared' ? [S.q] : S.lines; let hidden = 0;
+  lists.forEach(lst => { const m = P.mode === 'shared' ? 300 : 40; for (let k = 0; k < lst.length; k++) { if (k < m) draw(lst[k], waitColor(lst[k]), 1); else hidden++; } });
+  S.agents.forEach(ag => { if (ag.caller) draw(ag.caller, '#2c6bff', 1); });
+  S.leaving = S.leaving.filter(c => c.x < W + 40);
+  S.leaving.forEach(c => draw(c, '#9aa3b8', clamp((W + 40 - c.x) / 120, 0, 1)));
+  if (hidden) { ctx.fillStyle = '#1b1545'; ctx.font = '700 15px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`+ ${hidden} more on hold`, 16, 130); }
+}
+function drawChart() {
+  if (!S) return;
+  const k = ch.width / 1000; cctx.setTransform(k, 0, 0, k, 0, 0);
+  cctx.clearRect(0, 0, 1000, 190);
+  const T = theory(), th = T.stable ? T[P.mode].wq * 60 : null, hist = S.hist;
+  const maxN = Math.max(50, S.answered), obs = hist.length ? Math.max(...hist.map(p => p[1])) : 0;
+  const ymax = Math.max(10, (th || 0) * 1.5, obs * 1.15), L = 54, R = 990, Tp = 10, B = 160;
+  cctx.font = '600 12px Fredoka, system-ui, sans-serif'; cctx.fillStyle = 'rgba(27,21,69,.7)'; cctx.strokeStyle = 'rgba(27,21,69,.15)'; cctx.lineWidth = 1; cctx.textAlign = 'right'; cctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) { const y = B - (B - Tp) * i / 4; cctx.beginPath(); cctx.moveTo(L, y); cctx.lineTo(R, y); cctx.stroke(); cctx.fillText(Math.round(ymax * i / 4) + ' s', L - 6, y); }
+  cctx.textAlign = 'center'; cctx.fillText('calls answered', (L + R) / 2, 182); cctx.textAlign = 'left'; cctx.fillText('0', L, 172); cctx.textAlign = 'right'; cctx.fillText(String(maxN), R, 172);
+  const X = n => L + (R - L) * n / maxN, Y = v => B - (B - Tp) * clamp(v / ymax, 0, 1);
+  if (th !== null) { cctx.setLineDash([8, 6]); cctx.strokeStyle = '#ff3b4e'; cctx.lineWidth = 3; cctx.beginPath(); cctx.moveTo(L, Y(th)); cctx.lineTo(R, Y(th)); cctx.stroke(); cctx.setLineDash([]); }
+  if (hist.length > 1) { cctx.strokeStyle = '#2c6bff'; cctx.lineWidth = 3; cctx.lineJoin = 'round'; cctx.beginPath(); hist.forEach((p, i) => i ? cctx.lineTo(X(p[0]), Y(p[1])) : cctx.moveTo(X(p[0]), Y(p[1]))); cctx.stroke(); }
+  $('chartNote').textContent = th !== null ? 'blue = simulation, red dashes = theory' : 'blue = simulation (no steady state)';
+}
+
+/* ---------------- results ---------------- */
+const fsec = m => { const s = m * 60; return s < 600 ? s.toFixed(s < 10 ? 1 : 0) + ' s' : (s / 60).toFixed(1) + ' min'; };
+const pct = x => (x * 100).toFixed(0) + '%';
+function clockTxt(m) { const s = Math.floor(m * 60), h = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; }
+function updateStats() {
+  const T = theory(), n = S.answered, th = T.stable ? T[P.mode] : null, rho = T.rho;
+  const avg = n ? S.sumWait / n : 0, util = S.t > 0 ? S.areaBusy / (P.c * S.t) : 0, lq = S.t > 0 ? S.areaQ / S.t : 0;
+  const tile = (title, big, sub, cls) => `<div class="tile ${cls || ''}"><h3>${title}</h3><b>${big}</b><span>${sub}</span></div>`;
+  const slSim = n ? S.within / n : 0, waitedSim = n ? S.waited / n : 0;
+  const avgCls = !n ? '' : avg * 60 < 30 ? 'good' : avg * 60 < 120 ? 'warn' : 'bad';
+  $('tiles').innerHTML =
+    tile('Average wait', n ? fsec(avg) : '-', th ? 'theory ' + fsec(th.wq) : 'theory: grows forever', avgCls) +
+    tile('Had to wait', n ? pct(waitedSim) : '-', th ? 'theory ' + pct(th.pw) : 'theory: nearly everyone') +
+    tile('Answered in 20 s', n ? pct(slSim) : '-', th ? 'theory ' + pct(th.sl) : 'theory: falls to 0%') +
+    tile('Agents busy', S.t > 0 ? pct(util) : '-', 'theory ' + pct(Math.min(rho, 1))) +
+    tile('Avg on hold', S.t > 0 ? lq.toFixed(1) : '-', th ? 'theory ' + th.lq.toFixed(1) : 'theory: grows forever') +
+    tile('Longest wait', n ? fsec(S.maxWait) : '-', n + ' calls answered');
+  $('modeTxt').textContent = `${P.mode === 'shared' ? 'shared line' : 'line per agent'} · busy ${pct(rho)}`;
+  $('chipTime').innerHTML = `<small>TIME</small>${clockTxt(S.t)}`;
+  $('chipHold').innerHTML = `<small>ON HOLD</small>${S.ql}`;
+  $('chipCfg').textContent = `${P.c} agent${P.c > 1 ? 's' : ''} · ${P.lam.toFixed(1)} calls/min · ${P.h} min each`;
+  // theory table
+  const row = (lab, a, b) => `<tr><td>${lab}</td><td class="${P.mode === 'shared' ? 'on' : ''}">${a}</td><td class="${P.mode === 'separate' ? 'on' : ''}">${b}</td></tr>`;
+  if (T.stable) {
+    $('cmp').innerHTML = `<tr><th></th><th>Shared line</th><th>Line per agent</th></tr>` +
+      row('Average wait', fsec(T.shared.wq), fsec(T.separate.wq)) + row('Had to wait', pct(T.shared.pw), pct(T.separate.pw)) +
+      row('Answered in 20 s', pct(T.shared.sl), pct(T.separate.sl)) + row('Avg on hold', T.shared.lq.toFixed(1), T.separate.lq.toFixed(1));
+    const ratio = T.separate.wq / Math.max(T.shared.wq, 1e-9);
+    $('note').className = 'note';
+    $('note').textContent = P.c === 1 ? 'With one agent both setups are the same.' : `One shared line cuts the average wait to about ${(100 / ratio).toFixed(0)}% of what separate lines give. No caller waits behind a slow call while another agent sits idle.`;
+  } else {
+    $('cmp').innerHTML = `<tr><th></th><th>Shared line</th><th>Line per agent</th></tr>` + row('Average wait', 'never settles', 'never settles');
+    $('note').className = 'note bad';
+    $('note').textContent = `Calls arrive faster than the agents can handle them (busy level ${pct(rho)}). The line keeps growing the longer it runs. Add agents or shorten calls.`;
+  }
+}
+
+/* ---------------- controls ---------------- */
+function readInputs() { P.lam = +$('inLam').value; P.h = +$('inH').value; P.c = +$('inC').value; }
+function showOutputs() { $('outLam').textContent = P.lam.toFixed(1); $('outH').textContent = P.h + ' min'; $('outC').textContent = P.c; }
+function markSeg(id, attr, v) { [...$(id).children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(v)))); }
+function restart() { readInputs(); showOutputs(); newSim(); snap(); updateStats(); drawChart(); }
+['inLam', 'inH', 'inC'].forEach(id => $(id).addEventListener('input', () => { markSeg('segPreset', 'p', ''); restart(); }));
+$('segMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; P.mode = b.dataset.v; markSeg('segMode', 'v', P.mode); restart(); });
+$('segSpeed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.v; markSeg('segSpeed', 'v', speed); });
+$('segPreset').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = { normal: [2, 4, 10], rush: [2.4, 4, 10], over: [3, 4, 10] }[b.dataset.p];
+  $('inLam').value = p[0]; $('inH').value = p[1]; $('inC').value = p[2]; markSeg('segPreset', 'p', b.dataset.p); restart();
+});
+$('btnRun').addEventListener('click', () => { running = !running; $('btnRun').textContent = running ? 'Pause' : 'Resume'; });
+$('btnReset').addEventListener('click', restart);
+$('btnBatch').addEventListener('click', () => { runCalls(1000); updateStats(); drawChart(); });
+
+/* ---------------- main loop ---------------- */
+let last = performance.now(), uiT = 0;
+function frame(now) {
+  const rdt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (running) advance(S.t + rdt * speed);
+  drawFloor(rdt);
+  uiT += rdt;
+  if (uiT > 0.2) { uiT = 0; updateStats(); drawChart(); }
+  requestAnimationFrame(frame);
+}
+function fit() { sizeCanvas(cv); sizeCanvas(ch); drawChart(); }
+new ResizeObserver(fit).observe(cv);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+markSeg('segPreset', 'p', 'normal');
+fit(); restart(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
